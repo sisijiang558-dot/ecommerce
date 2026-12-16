@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>我的待办列表</title>
+    <style>
+        body { font-family: sans-serif; margin: 40px; background: #f4f4f9; }
+        .header { display: flex; justify-content: space-between; border-bottom: 2px solid #ddd; padding-bottom: 15px; margin-bottom: 20px; }
+        .todo-item { border: 1px solid #ddd; padding: 15px; margin-bottom: 10px; display: flex; justify-content: space-between; background: white; border-radius: 6px;}
+        .completed { text-decoration: line-through; color: gray; }
+        .input-group { margin-bottom: 20px; background: white; padding: 15px; border-radius: 6px; border: 1px solid #ddd;}
+        input, select, button { padding: 8px; margin-right: 5px; border: 1px solid #ccc; border-radius: 4px;}
+        button { background: #007bff; color: white; cursor: pointer; border: none;}
+        button.danger { background: #dc3545; }
+        button.success { background: #28a745; }
+    </style>
+</head>
+<body>
+<div class="header">
+    <h2>我的待办列表</h2>
+    <div>
+        <span id="userInfo" style="margin-right: 15px; font-weight: bold;"></span>
+        <button onclick="editInfo()" style="background: #17a2b8;">修改信息</button>
+        <button onclick="changePwd()" style="background: #ffc107; color: black;">修改密码</button>
+        <button onclick="logout()" class="danger">退出登录</button>
+    </div>
+</div>
+
+<div class="input-group">
+    <input type="text" id="title" placeholder="待办标题（必填）">
+    <input type="text" id="content" placeholder="内容">
+    <select id="priority">
+        <option value="1">高优先级</option>
+        <option value="2" selected>中优先级</option>
+        <option value="3">低优先级</option>
+    </select>
+    <input type="datetime-local" id="dueDate" title="选择截止时间">
+    <button onclick="addTodo()" class="success">添加待办</button>
+</div>
+
+<div id="todoList"></div>
+
+<script>
+    // 鉴权：没登录直接踢出去
+    const token = localStorage.getItem('token');
+    if (!token) window.location.href = '/login.html';
+
+    // 初始化页面
+    window.onload = () => {
+        document.getElementById('userInfo').innerText = '欢迎，' + (localStorage.getItem('nickname') || '用户');
+        loadTodos();
+    };
+
+    // 统一请求方法（带 Token 和 401 拦截）
+    async function authFetch(url, method = 'GET', body = null) {
+        const options = {
+            method: method,
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }
+        };
+        if (body) options.body = JSON.stringify(body);
+        
+        const res = await fetch(url, options);
+        
+        // 如果后端返回 401（Token 过期或无效）
+        if (res.status === 401) {
+            alert('登录已失效，请重新登录！');
+            localStorage.removeItem('token'); // 清除失效的 Token
+            window.location.href = '/login.html'; // 踢回登录页
+            throw new Error('Unauthorized');
+        }
+        return await res.json();
+    }
+
+    // 1. 查列表
+    async function loadTodos() {
+        const data = await authFetch('/api/todos');
+        if (data.code === 200) {
+            const listEl = document.getElementById('todoList');
+            listEl.innerHTML = '';
+            if(data.data.length === 0) listEl.innerHTML = '<p>暂无待办，快去添加吧！</p>';
+            
+                       data.data.forEach(todo => {
+                const div = document.createElement('div'); div.className = 'todo-item';
+                div.innerHTML = `
+                    <div>
+                        <strong class="${todo.status === 1 ? 'completed' : ''}">[P${todo.priority}] ${todo.title}</strong> 
+                        <span style="color:#666; margin-left:10px;">${todo.content || ''}</span>
+                        ${todo.dueDate ? `<br><small style="color: #e67e22;">截止时间: ${todo.dueDate}</small>` : ''}
+                        ${todo.finishedAt ? `<br><small style="color: #27ae60;">完成时间: ${todo.finishedAt}</small>` : ''}
+                        
+                    </div>
+                    <div>
+                        <button onclick="toggle(${todo.id}, ${todo.status})" style="background:${todo.status === 1 ? '#6c757d' : '#28a745'}">
+                            ${todo.status === 1 ? '撤销完成' : '标记完成'}
+                        </button>
+                        <button class="danger" onclick="del(${todo.id})">删除</button>
+                    </div>
+                `;
+                listEl.appendChild(div);
+            });
+        }
+    }
+    // 2. 增
+    async function addTodo() {
+    const title = document.getElementById('title').value; 
+    if (!title) return alert('标题不能为空');
+    
+    const content = document.getElementById('content').value; 
+    const priority = document.getElementById('priority').value;
+    
+    // 新增：获取时间并转换格式
+    let dueDate = document.getElementById('dueDate').value; 
+    if (dueDate) {
+        dueDate = dueDate.replace('T', ' ') + ':00'; 
+    }
+
+    // 发送请求
+    const data = await authFetch('/api/todos', 'POST', { 
+        title, 
+        content, 
+        priority, 
+        dueDate // 传给后端
+    });
+    
+    if (data.code === 200) { 
+        document.getElementById('title').value = ''; 
+        document.getElementById('content').value = ''; 
+        document.getElementById('dueDate').value = ''; // 清空时间
+        loadTodos(); 
+    } else {
+        alert(data.message);
+    }
+}
+    // 3. 改状态
+    async function toggle(id, currentStatus) {
+        const newStatus = currentStatus === 1 ? 0 : 1;
+        const data = await authFetch(`/api/todos/${id}`, 'PUT', { status: newStatus });
+        if (data.code === 200) loadTodos();
+    }
+
+    // 4. 删
+    async function del(id) {
+        if (!confirm('确定要删除吗？')) return;
+        const data = await authFetch(`/api/todos/${id}`, 'DELETE');
+        if (data.code === 200) loadTodos();
+        else alert(data.message);
+    }
+
+    // 5. 修改信息
+    async function editInfo() {
+        const nickname = prompt("请输入新的昵称：");
+        if (nickname) {
+            const data = await authFetch('/api/user/info', 'PUT', { nickname });
+            if (data.code === 200) {
+                alert('修改成功');
+                localStorage.setItem('nickname', nickname);
+                document.getElementById('userInfo').innerText = '欢迎，' + nickname;
+            } else alert(data.message);
+        }
+    }
+
+    // 6. 修改密码
+    async function changePwd() {
+        const oldPwd = prompt("请输入原密码：");
+        if (!oldPwd) return;
+        const newPwd = prompt("请输入新密码：");
+        if (!newPwd) return;
+
+        const data = await authFetch('/api/user/password', 'PUT', {
+            oldPassword: oldPwd,
+            newPassword: newPwd
+        });
+
+        if (data.code === 200) {
+            alert('密码修改成功，请重新登录！');
+            // 后端 token_version 已 +1，旧 token 已失效，直接清理本地并跳转
+            localStorage.removeItem('token');
+            localStorage.removeItem('nickname');
+            window.location.href = '/login.html';
+        } else {
+            alert(data.message);
+        }
+    }
+
+    // 7. 退出
+    async function logout() {
+        if (!confirm('确定要退出登录吗？')) return;
+
+        try {
+            const currentToken = localStorage.getItem('token');
+            if (currentToken) {
+                // 后端：token_version + 1
+                await fetch('/api/auth/logout', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': 'Bearer ' + currentToken
+                    }
+                });
+            }
+        } catch (e) {
+            // 即使网络异常，也要清理本地状态
+        } finally {
+            localStorage.removeItem('token');
+            localStorage.removeItem('nickname');
+            window.location.href = '/login.html';
+        }
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+server:
+  port: 8080
+spring:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://127.0.0.1:3306/ecommerce?useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&rewriteBatchedStatements=true
+    username: ${DB_USERNAME:root}
+    # 密码通过环境变量 DB_PASSWORD 注入，不要写进仓库
+    password: ${DB_PASSWORD:}
+    hikari:
+      pool-name: EcommerceHikariPool
+      minimum-idle: 5
+      maximum-pool-size: 20
+      connection-timeout: 10000
+      validation-timeout: 5000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+mybatis:
+  # XML 映射文件位置（resources/mapper 下）
+  mapper-locations: classpath*:mapper/**/*.xml
+  # 实体类包扫描，XML 中可直接写 User
+  type-aliases-package: com.example.demo.entity
+  configuration:
+    map-underscore-to-camel-case: true 
+    cache-enabled: false
+jwt:
+  secret: "your-256-bit-secret-key-please-change-in-production!12345678"
+  expiration: 86400000

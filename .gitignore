@@ -1,0 +1,28 @@
+# 构建产物
+target/
+build/
+out/
+
+# IDE
+.idea/
+*.iws
+*.iml
+*.ipr
+.vscode/
+
+# 操作系统
+.DS_Store
+Thumbs.db
+
+# 日志
+*.log
+logs/
+
+# 本地环境与密钥
+.env
+*.local
+
+# 本地沙箱/构建辅助目录（不属于项目代码）
+.dsh-acl-recovery/
+.m2-repo/
+.backup/

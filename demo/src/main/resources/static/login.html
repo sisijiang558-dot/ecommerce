@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>登录与注册</title>
+    <style>
+        body { font-family: sans-serif; display: flex; justify-content: center; margin-top: 100px; background: #f4f4f9; }
+        .box { border: 1px solid #ccc; padding: 30px; border-radius: 8px; width: 300px; background: white; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        h3 { text-align: center; }
+        input { width: 100%; margin-bottom: 15px; padding: 10px; box-sizing: border-box; border: 1px solid #ddd; border-radius: 4px; }
+        button { width: 100%; padding: 10px; background: #007bff; color: white; border: none; cursor: pointer; margin-bottom: 10px; border-radius: 4px; }
+        button.reg { background: #28a745; }
+        .msg { color: red; text-align: center; margin-bottom: 10px; height: 20px; }
+    </style>
+</head>
+<body>
+<div class="box">
+    <h3>欢迎登录</h3>
+    <div id="msg" class="msg"></div>
+     <!-- 用户名最多输入 10 位 -->
+    <input type="text" id="username" placeholder="请输入用户名" maxlength="10">
+    <!-- 密码最多输入 20位 -->
+    <input type="password" id="password" placeholder="请输入密码" maxlength="20">
+    <button onclick="login()">登 录</button>
+    <button class="reg" onclick="register()">注 册 新 账 号</button>
+</div>
+<script>
+    // 如果已经登录过了，直接跳主页
+    if (localStorage.getItem('token')) window.location.href = '/index.html';
+
+    async function req(url, body) {
+        const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+        });
+        return await res.json();
+    }
+
+    async function login() {
+        const username = document.getElementById('username').value;
+        const password = document.getElementById('password').value;
+        if(!username || !password) return showMsg('账号和密码不能为空');
+
+        const data = await req('/api/auth/login', { username, password });
+        if (data.code === 200) {
+            // 登录成功，保存 Token 和昵称到浏览器
+            localStorage.setItem('token', data.data.token);
+            localStorage.setItem('nickname', data.data.nickname);
+            window.location.href = '/index.html'; // 跳转主页
+        } else {
+            showMsg(data.message); // 展示错误提示，如“账号或密码错误”
+        }
+    }
+
+    async function register() {
+        const username = document.getElementById('username').value;
+        const password = document.getElementById('password').value;
+        if(!username || !password) return showMsg('请输入要注册的账号和密码');
+
+        const data = await req('/api/auth/register', { username, password });
+        if (data.code === 200) {
+            alert('注册成功！请直接点击登录。');
+        } else {
+            showMsg(data.message); // 展示错误提示，如“用户名已存在”
+        }
+    }
+
+    function showMsg(msg) {
+        document.getElementById('msg').innerText = msg;
+        setTimeout(() => document.getElementById('msg').innerText = '', 3000);
+    }
+    
+</script>
+</body>
+</html>
